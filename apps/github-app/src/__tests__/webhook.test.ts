@@ -252,4 +252,28 @@ describe('HTTP server and webhooks', () => {
     expect(authorized.json()).toMatchObject({ sweepRunId: 42, targetYear: 2027 });
     await app.close();
   });
+
+  it('serves landing, privacy, and terms HTML pages for GitHub Marketplace', async () => {
+    const { app } = await setup();
+
+    const home = await app.inject({ method: 'GET', url: '/' });
+    expect(home.statusCode).toBe(200);
+    expect(home.headers['content-type']).toContain('text/html');
+    expect(home.body).toContain('href="/privacy"');
+    expect(home.body).toContain('href="/terms"');
+
+    const privacy = await app.inject({ method: 'GET', url: '/privacy' });
+    expect(privacy.statusCode).toBe(200);
+    expect(privacy.headers['content-type']).toContain('text/html');
+    expect(privacy.body).toContain('Privacy Policy');
+    expect(privacy.body).toContain('Data We Do Not Store');
+
+    const terms = await app.inject({ method: 'GET', url: '/terms' });
+    expect(terms.statusCode).toBe(200);
+    expect(terms.headers['content-type']).toContain('text/html');
+    expect(terms.body).toContain('Terms of Service');
+    expect(terms.body).toContain('MIT-licensed');
+
+    await app.close();
+  });
 });
