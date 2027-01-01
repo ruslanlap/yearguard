@@ -1,0 +1,101 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-yearguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yearguard}
+      POSTGRES_DB: ${POSTGRES_DB:-yearguard}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-yearguard} -d ${POSTGRES_DB:-yearguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLE: server
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-yearguard}:${POSTGRES_PASSWORD:-yearguard}@postgres:5432/${POSTGRES_DB:-yearguard}
+      REDIS_URL: redis://redis:6379
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-replace-me}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-replace-me}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-replace-me}
+    ports:
+      - "${PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLE: worker
+      DATABASE_URL: postgres://${POSTGRES_USER:-yearguard}:${POSTGRES_PASSWORD:-yearguard}@postgres:5432/${POSTGRES_DB:-yearguard}
+      REDIS_URL: redis://redis:6379
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-replace-me}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-replace-me}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-replace-me}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-10}
+      INSTALL_MAX_CONCURRENT_SCANS: ${INSTALL_MAX_CONCURRENT_SCANS:-2}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLE: scheduler
+      DATABASE_URL: postgres://${POSTGRES_USER:-yearguard}:${POSTGRES_PASSWORD:-yearguard}@postgres:5432/${POSTGRES_DB:-yearguard}
+      REDIS_URL: redis://redis:6379
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-replace-me}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-replace-me}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-replace-me}
+      SWEEP_WINDOW_SECONDS: ${SWEEP_WINDOW_SECONDS:-21600}
+      SWEEP_BATCH_SIZE: ${SWEEP_BATCH_SIZE:-500}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:

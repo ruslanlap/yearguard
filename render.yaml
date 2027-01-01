@@ -1,0 +1,96 @@
+databases:
+  - name: yearguard-db
+    databaseName: yearguard
+    user: yearguard
+    plan: free
+
+services:
+  - type: keyvalue
+    name: yearguard-redis
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: yearguard-server
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: ROLE
+        value: server
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: yearguard-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: yearguard-redis
+          property: connectionString
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_PRIVATE_KEY_BASE64
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GITHUB_APP_SLUG
+        value: yearguard
+      - key: ADMIN_API_TOKEN
+        generateValue: true
+
+  - type: worker
+    name: yearguard-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: ROLE
+        value: worker
+      - key: WORKER_CONCURRENCY
+        value: "10"
+      - key: INSTALL_MAX_CONCURRENT_SCANS
+        value: "2"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: yearguard-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: yearguard-redis
+          property: connectionString
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_PRIVATE_KEY_BASE64
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+
+  - type: worker
+    name: yearguard-scheduler
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: ROLE
+        value: scheduler
+      - key: SWEEP_WINDOW_SECONDS
+        value: "21600"
+      - key: SWEEP_BATCH_SIZE
+        value: "500"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: yearguard-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: yearguard-redis
+          property: connectionString
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_PRIVATE_KEY_BASE64
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false

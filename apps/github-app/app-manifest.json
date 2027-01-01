@@ -1,0 +1,19 @@
+{
+  "name": "YearGuard",
+  "url": "https://github.com/ruslanlap/yearguard",
+  "description": "Automatically keep copyright years up to date in LICENSE, LICENCE, COPYING, NOTICE, and README files across all your repositories.",
+  "public": true,
+  "default_permissions": {
+    "contents": "write",
+    "pull_requests": "write",
+    "metadata": "read"
+  },
+  "default_events": [
+    "installation",
+    "installation_repositories",
+    "repository",
+    "push",
+    "marketplace_purchase"
+  ],
+  "request_oauth_on_install": false
+}

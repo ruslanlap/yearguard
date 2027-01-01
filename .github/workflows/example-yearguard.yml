@@ -1,0 +1,31 @@
+name: YearGuard Annual Copyright Update
+
+on:
+  schedule:
+    # Run every January 1st at 02:15 UTC
+    - cron: '15 2 1 1 *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report planned updates without opening a PR'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-copyright-year:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruslanlap/yearguard@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          mode: pr
+          year-format: range
+          dry-run: ${{ inputs.dry_run || 'false' }}

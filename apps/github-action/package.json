@@ -1,0 +1,16 @@
+{
+  "name": "@yearguard/github-action",
+  "version": "1.0.0",
+  "description": "Zero-infrastructure GitHub Action for updating copyright years using @yearguard/core.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && npx esbuild src/index.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/index.cjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@actions/core": "^1.11.1",
+    "@actions/github": "^6.0.0",
+    "@yearguard/core": "1.0.0"
+  }
+}

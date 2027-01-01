@@ -1,0 +1,30 @@
+{
+  "name": "yearguard",
+  "private": true,
+  "version": "1.0.0",
+  "description": "High-scale GitHub App and GitHub Action for automatically updating copyright years across repositories.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @yearguard/core && npm run build -w @yearguard/github-app && npm run build -w @yearguard/github-action",
+    "typecheck": "npm run typecheck -w @yearguard/core && npm run typecheck -w @yearguard/github-app && npm run typecheck -w @yearguard/github-action",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf packages/*/dist apps/*/dist",
+    "scan:account": "node apps/github-app/dist/cli/scan-account.js",
+    "setup:app": "node apps/github-app/dist/cli/setup-app.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7"
+  }
+}

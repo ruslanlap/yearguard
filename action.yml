@@ -1,0 +1,68 @@
+name: 'YearGuard — Copyright Year Updater'
+description: 'Automatically update copyright years in LICENSE, LICENCE, COPYING, NOTICE, and README files.'
+author: 'YearGuard'
+branding:
+  icon: 'calendar'
+  color: 'blue'
+
+inputs:
+  token:
+    description: 'GitHub token with contents:write and pull-requests:write permissions.'
+    required: false
+    default: ${{ github.token }}
+  config-path:
+    description: 'Path to YearGuard YAML configuration file.'
+    required: false
+    default: '.github/yearguard.yml'
+  mode:
+    description: 'Update strategy: pr (default), commit, or auto (commit with PR fallback on branch protection).'
+    required: false
+    default: ''
+  target-year:
+    description: 'Target year (4 digits) or "auto" to use current year.'
+    required: false
+    default: 'auto'
+  year-format:
+    description: 'Year update format: range (2026 -> 2026-2027) or replace (2026 -> 2027).'
+    required: false
+    default: ''
+  files:
+    description: 'Comma or newline separated glob patterns overriding config files.'
+    required: false
+    default: ''
+  pr-title:
+    description: 'Override Pull Request title template.'
+    required: false
+    default: ''
+  pr-labels:
+    description: 'Comma or newline separated Pull Request labels.'
+    required: false
+    default: ''
+  commit-message:
+    description: 'Override commit message template.'
+    required: false
+    default: ''
+  dry-run:
+    description: 'When "true", report planned changes without creating commits or Pull Requests.'
+    required: false
+    default: 'false'
+
+outputs:
+  updated:
+    description: 'Whether changes were committed or a PR was opened/updated ("true" or "false").'
+  files-changed:
+    description: 'Comma-separated list of changed file paths.'
+  files-changed-count:
+    description: 'Number of changed files.'
+  pr-number:
+    description: 'Created or updated Pull Request number, if applicable.'
+  pr-url:
+    description: 'Created or updated Pull Request URL, if applicable.'
+  commit-sha:
+    description: 'Created commit SHA, if applicable.'
+  target-year:
+    description: 'Resolved target copyright year.'
+
+runs:
+  using: 'node20'
+  main: 'apps/github-action/dist/index.cjs'

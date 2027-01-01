@@ -1,0 +1,40 @@
+app = "yearguard"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[processes]
+  server = "node apps/github-app/dist/index.js"
+  worker = "sh -c 'ROLE=worker node apps/github-app/dist/index.js'"
+  scheduler = "sh -c 'ROLE=scheduler node apps/github-app/dist/index.js'"
+
+[env]
+  ROLE = "server"
+  PORT = "3000"
+  HOST = "0.0.0.0"
+  LOG_LEVEL = "info"
+  GITHUB_APP_SLUG = "yearguard"
+  WORKER_CONCURRENCY = "10"
+  INSTALL_MAX_CONCURRENT_SCANS = "2"
+  SWEEP_WINDOW_SECONDS = "21600"
+  SWEEP_BATCH_SIZE = "500"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["server"]
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
