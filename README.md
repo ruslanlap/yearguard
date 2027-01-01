@@ -89,7 +89,9 @@ npm run scan:account -- --owner <your-login> --year 2027 --apply --concurrency 1
 
 1. Register the GitHub App using the 1-click manifest wizard (writes `.env` with mode `0600`):
    ```bash
-   npm run setup:app -- --webhook-url https://<your-domain>/webhooks/github
+   npm ci
+   npm run build
+   npm run setup:app -- --webhook-url "https://<your-domain>/webhooks/github"
    ```
 2. Start the horizontally scalable stack via Docker Compose (or deploy with [render.yaml](render.yaml) / [fly.toml](fly.toml)):
    ```bash
