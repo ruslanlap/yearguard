@@ -41,7 +41,8 @@ Here is what a real YearGuard Pull Request looks like (see live merged example: 
 
 - **Smart copyright detection** — Handles `Copyright (c) 2026`, `© 2020–2026`, `2020 - 2026`, `2020, 2022, 2026`, HTML entities (`&copy;`, `&#169;`, `&#xA9;`), and preserves `2020-present`.
 - **Safe by default** — Opens **one Pull Request per repo** with an atomic multi-file commit (configurable to `commit` or `auto` with branch-protection fallback).
-- **Zero false positives** — Linear-time parser (ReDoS-safe) that skips Markdown fenced code blocks, ISO dates (`2026-01-01`), Apache template placeholders (`[yyyy]`), FSF GPL/LGPL/AGPL preamble lines (`Free Software Foundation, Inc.`), and prose like `Option (c) 2026`.
+- **Changelog protection** — The default file list skips `CHANGELOG.md`. In a README, YearGuard skips [recognized history sections](docs/configuration.md#history-sections) and resumes at the next heading of the same or higher level.
+- **Conservative matching** — Skips fenced Markdown examples, dates such as `2026-01-01`, template placeholders and common Free Software Foundation license preambles.
 - **Ignore directives & holder filters** — Supports `yearguard-ignore-file`, `yearguard-ignore-line`, `yearguard-ignore-next-line`, `holders`, and `excludeHolders`.
 - **Org-level defaults** — Put `yearguard.yml` in `<org>/.github` and override per repo in `.github/yearguard.yml`.
 - **Built for Jan 1 scale** — Deterministic SHA-256 staggered sweep window (default 6 hours), keyset DB pagination, 1–2 GraphQL API calls per clean repo, Redis per-installation concurrency slots, and automatic cooldown on `403`/`429`.

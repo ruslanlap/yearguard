@@ -18,23 +18,27 @@ const PLACEHOLDER_RE = /\[yyyy\]|<year>|\bYYYY\b|\byyyy\b/;
 const MARKDOWN_EXT_RE = /\.(md|mdx|markdown|rst)$/i;
 const FENCE_OPEN_RE = /^\s*(`{3,}|~{3,})/;
 
+const HEADING_RE = /^ {0,3}(#{1,6})(?=[ \t]|$)/;
+const HISTORY_TITLE_RE = /^(?:change[ \t]*log|release[ \t]+notes|version[ \t]+history)(?:[ \t]+#+)?$/i;
+
 const QUICK_COPYRIGHT_CUE_RE = /copyright|©|\([cC]\)|&copy;|&#169;|&#[xX][aA]9;/i;
 
 const YEAR_TOKEN = String.raw`(?:19[7-9]\d|20\d{2}|21\d{2})`;
-const SEP_TOKEN = String.raw`(?:[ \t]*[-–][ \t]*)`;
+const SEP_TOKEN = String.raw`(?:[ \t]*[-–—][ \t]*)`;
 const EARLIER_LIST = String.raw`(?:${YEAR_TOKEN}(?:${SEP_TOKEN}${YEAR_TOKEN})?[ \t]*,[ \t]*)*`;
 const TRAILING_PART = String.raw`(${YEAR_TOKEN})(?:(${SEP_TOKEN})(${YEAR_TOKEN}|present))?`;
 
-// Guard against ISO dates like 2026-01-01 or 2026-01 immediately following a single year.
-const ISO_DATE_GUARD = String.raw`(?![ \t]*[-–][ \t]*\d{2}(?!\d))`;
+// Check the suffix after matching. A lookahead inside the pattern can backtrack
+// from "2023-2026-01-01" to just "2023" and corrupt the original date.
+const PARTIAL_YEAR_RE = /^(?:[\p{L}\p{N}]|[ \t]*[-–—./,][ \t]*\d)/u;
 
 const COPYRIGHT_WORD_RE = new RegExp(
-  String.raw`(\bcopyright\b(?:[ \t]*(?:\([cC]\)|©|&copy;|&#169;|&#[xX][aA]9;|:|\bby\b)){0,3}[ \t]+)(${EARLIER_LIST})(${TRAILING_PART})${ISO_DATE_GUARD}`,
+  String.raw`(\bcopyright\b(?:[ \t]*(?:\([cC]\)|©|&copy;|&#169;|&#[xX][aA]9;|:|\bby\b)){0,3}[ \t]+)(${EARLIER_LIST})(${TRAILING_PART})`,
   'i',
 );
 
 const STANDALONE_AFTER_PREFIX_RE = new RegExp(
-  String.raw`^((?:©|\([cC]\)|&copy;|&#169;|&#[xX][aA]9;)[ \t]*)(${EARLIER_LIST})(${TRAILING_PART})${ISO_DATE_GUARD}`,
+  String.raw`^((?:©|\([cC]\)|&copy;|&#169;|&#[xX][aA]9;)[ \t]*)(${EARLIER_LIST})(${TRAILING_PART})`,
   'i',
 );
 
@@ -193,6 +197,11 @@ function tryUpdateLine(
   }
 
   const fullMatch = match[0];
+  const suffix = line.slice(startIdx + fullMatch.length);
+  if (PARTIAL_YEAR_RE.test(suffix)) {
+    return { updated: line };
+  }
+
   const prefix = match[1] ?? '';
   const earlierList = match[2] ?? '';
   const startYearStr = match[4];
@@ -231,8 +240,7 @@ function tryUpdateLine(
   }
 
   const replacement = `${prefix}${earlierList}${formattedTrailing}`;
-  const updated =
-    line.slice(0, startIdx) + replacement + line.slice(startIdx + fullMatch.length);
+  const updated = line.slice(0, startIdx) + replacement + suffix;
 
   return { updated };
 }
@@ -260,47 +268,52 @@ export function updateCopyrightText(
     };
   }
 
-  const eol = content.includes('\r\n') ? '\r\n' : '\n';
-  const hasTrailingEol = content.endsWith(eol);
-  const rawLines = content.split(/\r\n|\n/);
-  const lines = hasTrailingEol ? rawLines.slice(0, -1) : rawLines;
-
-  const trackFences = fileKind === 'readme' || MARKDOWN_EXT_RE.test(options.filePath);
+  // Keep each original line ending, even in files with mixed CRLF and LF.
+  const lines = content.split(/(?<=\n)/);
+  const trackMarkdown = fileKind === 'readme' || MARKDOWN_EXT_RE.test(options.filePath);
+  let historyDepth: number | null = null;
   let activeFence: { char: string; length: number } | null = null;
   let ignoreNextLine = false;
 
-  const updatedLines: string[] = [];
   const changes: LineChange[] = [];
   const skippedReasons = new Set<string>();
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
+    const rawLine = lines[i]!;
+    const line = rawLine.replace(/\r?\n$/, '');
 
-    if (trackFences) {
+    if (trackMarkdown) {
       const fenceResult = isFenceToggle(line, activeFence);
       activeFence = fenceResult.nextFence;
       if (fenceResult.isFenceLine || activeFence !== null) {
-        updatedLines.push(line);
+        ignoreNextLine = false;
+        continue;
+      }
+
+      // Nested headings and examples in fences cannot end a history section.
+      const heading = HEADING_RE.exec(line);
+      if (heading && (historyDepth === null || heading[1]!.length <= historyDepth)) {
+        const title = line.slice(heading[0].length).trim();
+        historyDepth = HISTORY_TITLE_RE.test(title) ? heading[1]!.length : null;
+      }
+      if (historyDepth !== null) {
         ignoreNextLine = false;
         continue;
       }
     }
 
     if (IGNORE_NEXT_LINE_RE.test(line)) {
-      updatedLines.push(line);
       ignoreNextLine = true;
       continue;
     }
 
     if (ignoreNextLine) {
       ignoreNextLine = false;
-      updatedLines.push(line);
       skippedReasons.add('ignored_by_directive');
       continue;
     }
 
     if (IGNORE_LINE_RE.test(line)) {
-      updatedLines.push(line);
       skippedReasons.add('ignored_by_directive');
       continue;
     }
@@ -320,25 +333,21 @@ export function updateCopyrightText(
     }
 
     if (result.updated !== line) {
+      lines[i] = result.updated + rawLine.slice(line.length);
       changes.push({
         lineNumber: i + 1,
         before: line,
         after: result.updated,
       });
     }
-
-    updatedLines.push(result.updated);
   }
-
-  const updatedContent =
-    updatedLines.join(eol) + (hasTrailingEol ? eol : '');
 
   return {
     filePath: options.filePath,
     fileKind,
     changed: changes.length > 0,
     originalContent: content,
-    updatedContent,
+    updatedContent: lines.join(''),
     changes,
     skippedReasons: [...skippedReasons],
   };
