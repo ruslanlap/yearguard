@@ -142,6 +142,64 @@ describe('updateCopyrightText', () => {
     expect(result.updatedContent).toContain('Copyright (c) 2026-2027 Real Owner');
   });
 
+  it.each(['Changelog', 'Change Log', 'RELEASE NOTES', 'Version History'])(
+    'preserves the whole %s section and resumes at a sibling heading',
+    (heading) => {
+      const input = [
+        '## ' + heading + ' ##',
+        '### v1.0.0',
+        '- Fixed Copyright 2021-2025 in the sample license.',
+        '```md',
+        '# License',
+        '```',
+        '### Release Notes',
+        '© 2022 Archived',
+        '## License',
+        '© 2023-2026 Acme',
+      ].join('\r\n');
+      const result = updateCopyrightText(input, { filePath: 'README.md', targetYear: 2027 });
+
+      expect(result.updatedContent).toBe(input.replace('2023-2026', '2023-2027'));
+      expect(result.changes.map((change) => change.lineNumber)).toEqual([10]);
+    },
+  );
+
+  it('ignores example headings in fences and ends history at a higher heading', () => {
+    const input = [
+      '~~~md', '## Changelog', '~~~',
+      '© 2026 Before',
+      '### Changelog', 'Copyright 2024 Archived',
+      '# Project', '© 2026 After',
+    ].join('\n');
+    const result = updateCopyrightText(input, { filePath: 'README.md', targetYear: 2027 });
+    expect(result.changes.map((change) => change.lineNumber)).toEqual([4, 8]);
+  });
+
+  it.each([
+    'Copyright 2023-2026-01-01',
+    'Copyright 2023, 2026-01-02',
+    '© 2026/01/02',
+    'Copyright 2026.01.02',
+    'Copyright 20230',
+    '© 2023-20265',
+    'Copyright 2023-24',
+    'Copyright 2026beta',
+  ])('never rewrites part of a date or token in %s', (input) => {
+    const result = updateCopyrightText(input, { filePath: 'LICENSE', targetYear: 2027 });
+    expect(result.updatedContent).toBe(input);
+    expect(result.changes).toEqual([]);
+  });
+
+  it('preserves em dashes, punctuation and open ranges across repeated runs', () => {
+    const input = 'Copyright 2023—2026, Acme\n© 2023 — present\n© 2026. All rights reserved.';
+    const options = { filePath: 'LICENSE', targetYear: 2027 };
+    const result = updateCopyrightText(input, options);
+    expect(result.updatedContent).toBe(
+      'Copyright 2023—2027, Acme\n© 2023 — present\n© 2026-2027. All rights reserved.',
+    );
+    expect(updateCopyrightText(result.updatedContent, options).changed).toBe(false);
+  });
+
   it('protects FSF GPL/LGPL preambles and Apache placeholders', () => {
     const input = [
       'Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>',
@@ -191,6 +249,12 @@ describe('updateCopyrightText', () => {
 
     expect(result.changes).toHaveLength(1);
     expect(result.changes[0]?.after).toBe('Copyright (c) 2026-2027 Acme Corp');
+  });
+
+  it('preserves mixed line endings when updating a notice', () => {
+    const input = '# App\n\r\n© 2023-2026 Acme\n## Changelog\r\n© 2024 Archived\n';
+    const result = updateCopyrightText(input, { filePath: 'README.md', targetYear: 2027 });
+    expect(result.updatedContent).toBe(input.replace('2023-2026', '2023-2027'));
   });
 
   it('preserves CRLF line endings and absence of trailing newline', () => {

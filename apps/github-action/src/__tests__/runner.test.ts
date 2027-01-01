@@ -88,6 +88,26 @@ describe('github-action runAction', () => {
     );
   });
 
+  it('does not open a PR for historical notices alone', async () => {
+    const dir = await createTempRepo({
+      'CHANGELOG.md': 'Copyright 2020 Archived\n',
+      'README.md': '# App\n## Changelog\n### v1\n- Fixed Copyright 2023-2026 in docs.\n',
+      LICENSE: 'Copyright 2023-2027 Acme\n',
+    });
+    const publish = vi.fn();
+    const result = await runAction({
+      workspaceDir: dir,
+      owner: 'acme',
+      repo: 'demo',
+      targetYear: 2027,
+      publisher: { publish },
+    });
+
+    expect(result.filesChecked).toBe(2);
+    expect(result.filesChanged).toEqual([]);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it('returns updated: false when repo is already up to date', async () => {
     const dir = await createTempRepo({
       LICENSE: 'Copyright (c) 2026-2027 Acme\n',
